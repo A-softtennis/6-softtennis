@@ -250,21 +250,23 @@
 
     .activity-pills {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 6px;
     }
 
     .activity-btn {
       min-height: 44px;
+      padding: 0 6px;
       border: 1.5px solid var(--border-color);
       background: #f8faf9;
       border-radius: 10px;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       font-weight: 700;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
+      white-space: nowrap;
       transition: all 0.15s;
     }
 
@@ -747,6 +749,40 @@
     /* ==========================================================================
        Tab 3: 試合・ペア記録
        ========================================================================== */
+    .pair-lineup-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .lineup-card {
+      background: var(--court-green-light);
+      border: 1.5px solid #a7d7bf;
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .lineup-badge {
+      background: var(--court-green);
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .pair-row-2col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
     .match-builder {
       background: #f8faf9;
       border: 1.5px solid var(--border-color);
@@ -1221,9 +1257,44 @@
          TAB 3: 試合・ペア記録
          ======================================================================== -->
     <section id="tab-matches" class="tab-panel">
+      <!-- 本日のペア決定（大会・練習試合用） -->
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">試合・ペア結果の記録</h2>
+          <h2 class="card-title">🤝 本日のペア決定（大会・練習試合用）</h2>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="clearTodayPairs()">ペアをリセット</button>
+        </div>
+
+        <div class="match-builder" style="margin-bottom: 10px;">
+          <div class="pair-row-2col" style="margin-bottom: 10px;">
+            <div>
+              <span class="meta-label">後衛（左）</span>
+              <select id="lineup_back">
+                <option value="">後衛を選択</option>
+              </select>
+            </div>
+            <div>
+              <span class="meta-label">前衛（右）</span>
+              <select id="lineup_front">
+                <option value="">前衛を選択</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="lineup_note" placeholder="備考（例：団体戦1番手、Aチーム など）" style="flex:1; min-width:180px;">
+            <button type="button" class="btn btn-primary" onclick="addTodayPair()">＋ ペアを決定</button>
+          </div>
+        </div>
+
+        <div class="pair-lineup-grid" id="todayPairList">
+          <!-- JSで決定ペア一覧を表示 -->
+        </div>
+      </div>
+
+      <!-- 試合スコア記録 -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">試合スコアの記録</h2>
         </div>
 
         <div class="match-builder">
@@ -1231,13 +1302,18 @@
             <!-- 自チーム（ペアA） -->
             <div class="pair-box">
               <div class="pair-box-title">自ペア（ペアA）</div>
-              <select id="pairA_front">
-                <option value="">前衛を選択（または下に入力）</option>
+              <select id="pairA_preset" onchange="applyPresetToPair('A', this.value)">
+                <option value="">★ 本日の決定ペアから選ぶ（任意）</option>
               </select>
-              <select id="pairA_back">
-                <option value="">後衛を選択（または下に入力）</option>
-              </select>
-              <input type="text" id="pairA_custom" placeholder="手入力する場合（例：田中・佐藤）">
+              <div class="pair-row-2col">
+                <select id="pairA_back">
+                  <option value="">後衛（左）</option>
+                </select>
+                <select id="pairA_front">
+                  <option value="">前衛（右）</option>
+                </select>
+              </div>
+              <input type="text" id="pairA_custom" placeholder="手入力する場合（例：鈴木・佐藤）">
             </div>
 
             <div class="vs-badge">VS</div>
@@ -1245,13 +1321,18 @@
             <!-- 相手ペア（ペアB） -->
             <div class="pair-box">
               <div class="pair-box-title">対戦相手（ペアB / 校内ペア）</div>
-              <select id="pairB_front">
-                <option value="">校内ペアの場合：前衛を選択</option>
+              <select id="pairB_preset" onchange="applyPresetToPair('B', this.value)">
+                <option value="">★ 本日の決定ペアから選ぶ（校内戦）</option>
               </select>
-              <select id="pairB_back">
-                <option value="">校内ペアの場合：後衛を選択</option>
-              </select>
-              <input type="text" id="pairB_custom" placeholder="練習試合の相手校・ペア名など">
+              <div class="pair-row-2col">
+                <select id="pairB_back">
+                  <option value="">校内：後衛（左）</option>
+                </select>
+                <select id="pairB_front">
+                  <option value="">校内：前衛（右）</option>
+                </select>
+              </div>
+              <input type="text" id="pairB_custom" placeholder="練習試合・大会の相手校・ペア名">
             </div>
           </div>
 
@@ -1591,6 +1672,7 @@
 
       if (tabName === 'matches') {
         populatePairDropdowns();
+        renderTodayPairs();
       } else if (tabName === 'export') {
         updateExportPreview();
         renderHistoryList();
@@ -1614,9 +1696,11 @@
           ],
           reflection: '',
           writer: '',
+          pairs: [],
           matches: []
         };
       }
+      if (!logs[dateStr].pairs) logs[dateStr].pairs = [];
       return logs[dateStr];
     }
 
@@ -1641,9 +1725,11 @@
       document.getElementById('logReflection').value = day.reflection || '';
       document.getElementById('logWriter').value = day.writer || '';
 
-      // 出欠・メニュー・試合描画
+      // 出欠・メニュー・ペア・試合描画
       renderAttendanceGrid();
       renderMenuList();
+      populatePairDropdowns();
+      renderTodayPairs();
       renderMatchList();
       updateExportPreview();
     }
@@ -1984,24 +2070,33 @@
     }
 
     /* ==========================================================================
-       TAB 3: 試合・ペア記録
+       TAB 3: 本日のペア決定＆試合・ペア記録（左：後衛、右：前衛）
        ========================================================================== */
     function populatePairDropdowns() {
       const dateStr = getCurrentDateStr();
       const day = ensureDayObject(dateStr);
 
-      // 名簿の並び順をそのまま使用
-      const sorted = [...roster];
-      const selects = ['pairA_front', 'pairA_back', 'pairB_front', 'pairB_back'];
+      // 後衛用プルダウン（後衛登録の部員を上に、それ以外も選択可能に）
+      const backMembers = [
+        ...roster.filter(m => m.pos === '後衛'),
+        ...roster.filter(m => m.pos !== '後衛')
+      ];
+      // 前衛用プルダウン（前衛登録の部員を上に、それ以外も選択可能に）
+      const frontMembers = [
+        ...roster.filter(m => m.pos === '前衛'),
+        ...roster.filter(m => m.pos !== '前衛')
+      ];
 
-      selects.forEach((id, idx) => {
-        const sel = document.getElementById(id);
-        const placeholder = idx < 2
-          ? (idx === 0 ? '前衛を選択' : '後衛を選択')
-          : (idx === 2 ? '校内ペア：前衛を選択' : '校内ペア：後衛を選択');
-        sel.innerHTML = `<option value="">${placeholder}</option>`;
-
-        sorted.forEach(m => {
+      const backSelectConfigs = [
+        { id: 'lineup_back', label: '後衛を選択' },
+        { id: 'pairA_back',  label: '後衛（左）' },
+        { id: 'pairB_back',  label: '校内：後衛（左）' }
+      ];
+      backSelectConfigs.forEach(cfg => {
+        const sel = document.getElementById(cfg.id);
+        if (!sel) return;
+        sel.innerHTML = `<option value="">${cfg.label}</option>`;
+        backMembers.forEach(m => {
           const st = day.attendance[m.id];
           const mark = (st === 'present' || st === 'late') ? '★' : '';
           const opt = document.createElement('option');
@@ -2010,19 +2105,168 @@
           sel.appendChild(opt);
         });
       });
+
+      const frontSelectConfigs = [
+        { id: 'lineup_front', label: '前衛を選択' },
+        { id: 'pairA_front',  label: '前衛（右）' },
+        { id: 'pairB_front',  label: '校内：前衛（右）' }
+      ];
+      frontSelectConfigs.forEach(cfg => {
+        const sel = document.getElementById(cfg.id);
+        if (!sel) return;
+        sel.innerHTML = `<option value="">${cfg.label}</option>`;
+        frontMembers.forEach(m => {
+          const st = day.attendance[m.id];
+          const mark = (st === 'present' || st === 'late') ? '★' : '';
+          const opt = document.createElement('option');
+          opt.value = m.name;
+          opt.textContent = `${mark}${m.name}（${m.grade}年・${m.pos}）`;
+          sel.appendChild(opt);
+        });
+      });
+
+      // 決定済みペアのプリセット更新
+      updatePairPresetDropdowns();
+    }
+
+    function updatePairPresetDropdowns() {
+      const dateStr = getCurrentDateStr();
+      const day = ensureDayObject(dateStr);
+      const pairs = day.pairs || [];
+
+      ['pairA_preset', 'pairB_preset'].forEach((id, idx) => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const defaultLabel = idx === 0
+          ? '★ 本日の決定ペアから選ぶ（任意）'
+          : '★ 本日の決定ペアから選ぶ（校内戦）';
+        sel.innerHTML = `<option value="">${defaultLabel}</option>`;
+        pairs.forEach((p, pIdx) => {
+          const pairLabel = [p.back, p.front].filter(Boolean).join('・');
+          const opt = document.createElement('option');
+          opt.value = pairLabel;
+          opt.textContent = `第${pIdx + 1}ペア：${pairLabel}${p.note ? '（' + p.note + '）' : ''}`;
+          sel.appendChild(opt);
+        });
+      });
+    }
+
+    function applyPresetToPair(side, pairLabel) {
+      if (!pairLabel) return;
+      const parts = pairLabel.split('・');
+      const backSel = document.getElementById(`pair${side}_back`);
+      const frontSel = document.getElementById(`pair${side}_front`);
+      const customInput = document.getElementById(`pair${side}_custom`);
+
+      if (parts.length === 2 && backSel && frontSel) {
+        backSel.value = parts[0];
+        frontSel.value = parts[1];
+        if (customInput) customInput.value = '';
+      } else if (customInput) {
+        customInput.value = pairLabel;
+      }
+    }
+
+    function addTodayPair() {
+      const back = document.getElementById('lineup_back').value;
+      const front = document.getElementById('lineup_front').value;
+      const note = document.getElementById('lineup_note').value.trim();
+
+      if (!back && !front) {
+        showToast('後衛と前衛を選択してください');
+        return;
+      }
+
+      const dateStr = getCurrentDateStr();
+      const day = ensureDayObject(dateStr);
+      day.pairs.push({
+        id: 'pair_' + Date.now(),
+        back,
+        front,
+        note
+      });
+
+      document.getElementById('lineup_back').value = '';
+      document.getElementById('lineup_front').value = '';
+      document.getElementById('lineup_note').value = '';
+
+      saveLogsToStorage();
+      renderTodayPairs();
+      updatePairPresetDropdowns();
+      showToast('本日のペアを追加しました');
+    }
+
+    function deleteTodayPair(pairId) {
+      const dateStr = getCurrentDateStr();
+      const day = ensureDayObject(dateStr);
+      day.pairs = (day.pairs || []).filter(p => p.id !== pairId);
+      saveLogsToStorage();
+      renderTodayPairs();
+      updatePairPresetDropdowns();
+    }
+
+    function clearTodayPairs() {
+      openModal(
+        'ペア編成のリセット',
+        'この日に登録したペア一覧をすべて消去しますか？',
+        () => {
+          const dateStr = getCurrentDateStr();
+          const day = ensureDayObject(dateStr);
+          day.pairs = [];
+          saveLogsToStorage();
+          renderTodayPairs();
+          updatePairPresetDropdowns();
+          showToast('ペア一覧をリセットしました');
+        }
+      );
+    }
+
+    function renderTodayPairs() {
+      const dateStr = getCurrentDateStr();
+      const day = ensureDayObject(dateStr);
+      const container = document.getElementById('todayPairList');
+      if (!container) return;
+      container.innerHTML = '';
+
+      if (!day.pairs || day.pairs.length === 0) {
+        container.innerHTML = '<p style="color:var(--text-muted); font-size:0.9rem; grid-column:1/-1;">まだペアは登録されていません。上の「後衛（左）・前衛（右）」からペアを作成できます。</p>';
+        return;
+      }
+
+      day.pairs.forEach((p, idx) => {
+        const pairName = [p.back || '（後衛未定）', p.front || '（前衛未定）'].join(' ・ ');
+        const card = document.createElement('div');
+        card.className = 'lineup-card';
+        card.innerHTML = `
+          <div style="min-width:0;">
+            <div style="display:flex; align-items:center; gap:6px; margin-bottom:2px;">
+              <span class="lineup-badge">第${idx + 1}ペア</span>
+              ${p.note ? `<span style="font-size:0.8rem; font-weight:700; color:var(--court-green-dark);">${escapeHTML(p.note)}</span>` : ''}
+            </div>
+            <div style="font-weight:800; font-size:1.02rem; color:var(--text-main);">
+              ${escapeHTML(pairName)}
+            </div>
+            <div style="font-size:0.75rem; color:var(--text-muted);">
+              後衛：${escapeHTML(p.back || '未定')} ／ 前衛：${escapeHTML(p.front || '未定')}
+            </div>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" style="padding:0 10px;" onclick="deleteTodayPair('${p.id}')">削除</button>
+        `;
+        container.appendChild(card);
+      });
     }
 
     function addMatchRecord() {
-      const aFront = document.getElementById('pairA_front').value;
       const aBack  = document.getElementById('pairA_back').value;
+      const aFront = document.getElementById('pairA_front').value;
       const aCustom = document.getElementById('pairA_custom').value.trim();
 
-      const bFront = document.getElementById('pairB_front').value;
       const bBack  = document.getElementById('pairB_back').value;
+      const bFront = document.getElementById('pairB_front').value;
       const bCustom = document.getElementById('pairB_custom').value.trim();
 
-      const pairAName = aCustom || [aFront, aBack].filter(Boolean).join('・');
-      const pairBName = bCustom || [bFront, bBack].filter(Boolean).join('・');
+      const pairAName = aCustom || [aBack, aFront].filter(Boolean).join('・');
+      const pairBName = bCustom || [bBack, bFront].filter(Boolean).join('・');
 
       if (!pairAName || !pairBName) {
         showToast('ペアAと対戦相手の両方を入力・選択してください');
@@ -2047,6 +2291,8 @@
       });
 
       // 入力欄リセット
+      document.getElementById('pairA_preset').value = '';
+      document.getElementById('pairB_preset').value = '';
       document.getElementById('pairA_custom').value = '';
       document.getElementById('pairB_custom').value = '';
       document.getElementById('matchMemo').value = '';
@@ -2266,6 +2512,10 @@
         ? day.menus.map((m, i) => `  ${i + 1}. ${m.name}（${m.minutes}分）`).join('\n')
         : '  （未記入）';
 
+      const pairLines = (day.pairs && day.pairs.length > 0)
+        ? day.pairs.map((p, i) => `  第${i + 1}ペア：${[p.back || '未定', p.front || '未定'].join('・')}${p.note ? '（' + p.note + '）' : ''}`).join('\n')
+        : '  （ペア登録なし）';
+
       const matchLines = (day.matches && day.matches.length > 0)
         ? day.matches.map(m => {
             const res = m.scoreA > m.scoreB ? '○' : (m.scoreA < m.scoreB ? '●' : '△');
@@ -2284,6 +2534,9 @@
         `・遅刻/早退：${groups.late.join('、') || 'なし'}`,
         `・見学/ケガ：${groups.observe.join('、') || 'なし'}`,
         `・欠席：${groups.absent.join('、') || 'なし'}`,
+        ``,
+        `■ 本日のペア編成（後衛・前衛）`,
+        pairLines,
         ``,
         `■ 今日の目標・テーマ`,
         `  ${day.goal || '（未記入）'}`,
