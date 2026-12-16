@@ -473,15 +473,22 @@
 
     .attendance-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 600px) {
+      .attendance-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
     }
 
     .student-card {
-      min-height: 92px;
-      border-radius: var(--radius-md);
-      padding: 12px 14px;
-      border: 2.5px solid var(--status-unmarked-border);
+      min-height: 70px;
+      border-radius: 10px;
+      padding: 8px 10px;
+      border: 2px solid var(--status-unmarked-border);
       background-color: var(--status-unmarked-bg);
       color: var(--status-unmarked-text);
       cursor: pointer;
@@ -491,6 +498,7 @@
       user-select: none;
       transition: transform 0.1s, box-shadow 0.15s;
       position: relative;
+      min-width: 0;
     }
 
     .student-card:active {
@@ -527,24 +535,29 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.8rem;
+      font-size: 0.72rem;
       font-weight: 700;
       opacity: 0.85;
+      line-height: 1.2;
     }
 
     .student-name {
-      font-size: 1.2rem;
+      font-size: 1.02rem;
       font-weight: 800;
-      margin: 4px 0;
-      letter-spacing: 0.02em;
+      margin: 2px 0;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .student-status-label {
-      font-size: 0.88rem;
+      font-size: 0.78rem;
       font-weight: 800;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
+      line-height: 1.2;
     }
 
     /* ==========================================================================
@@ -863,6 +876,34 @@
       background: #f8faf9;
       font-size: 0.88rem;
       color: var(--text-muted);
+    }
+
+    .order-btns {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .btn-order {
+      min-width: 34px;
+      min-height: 34px;
+      padding: 0 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: #f8faf9;
+      color: var(--text-main);
+      font-weight: 800;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .btn-order:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .btn-order:not(:disabled):active {
+      background: var(--court-green-light);
     }
 
     /* ==========================================================================
@@ -1260,14 +1301,19 @@
     <section id="tab-roster" class="tab-panel">
       <div class="card">
         <div class="card-header">
-          <h2 class="card-title">部員名簿の登録・編集</h2>
-          <button type="button" class="btn btn-danger btn-sm" onclick="confirmClearSampleRoster()">
-            サンプル名簿をすべて消去
-          </button>
+          <h2 class="card-title">部員名簿の登録・並び替え</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="sortRosterByGrade()">
+              学年順（3年→1年）に整列
+            </button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="confirmClearSampleRoster()">
+              サンプル名簿をすべて消去
+            </button>
+          </div>
         </div>
 
         <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:14px;">
-          ここに登録した部員が「今日の出欠」画面にボタンとして表示されます。年度初めに登録しておくと便利です。
+          「↑」「↓」ボタンで並べ替えた順番が、そのまま「今日の出欠」画面の並び順になります。
         </p>
 
         <div class="roster-form">
@@ -1293,11 +1339,12 @@
           <table class="roster-table">
             <thead>
               <tr>
+                <th style="width:92px;">並び順</th>
                 <th>男女</th>
                 <th>学年</th>
                 <th>名前</th>
                 <th>ポジション</th>
-                <th style="width:90px;">操作</th>
+                <th style="width:84px;">操作</th>
               </tr>
             </thead>
             <tbody id="rosterTableBody">
@@ -1857,9 +1904,9 @@
       });
 
       // 表示フィルタ適用（男女フィルタ → 3年→2年→1年順）
+      // 表示フィルタ適用（名簿で設定した並び順をそのまま維持）
       const filtered = roster
-        .filter(m => currentGenderFilter === 'all' || (m.gender || '男子') === currentGenderFilter)
-        .sort((a, b) => Number(b.grade) - Number(a.grade));
+        .filter(m => currentGenderFilter === 'all' || (m.gender || '男子') === currentGenderFilter);
 
       if (filtered.length === 0) {
         grid.innerHTML = '<p style="color:var(--text-muted); grid-column:1/-1; padding:12px;">該当する部員がいません。「👥 部員名簿」タブから登録してください。</p>';
@@ -1943,8 +1990,8 @@
       const dateStr = getCurrentDateStr();
       const day = ensureDayObject(dateStr);
 
-      // 出席・遅刻早退のメンバーを優先して並べる
-      const sorted = [...roster].sort((a, b) => Number(b.grade) - Number(a.grade));
+      // 名簿の並び順をそのまま使用
+      const sorted = [...roster];
       const selects = ['pairA_front', 'pairA_back', 'pairB_front', 'pairB_back'];
 
       selects.forEach((id, idx) => {
@@ -2068,16 +2115,23 @@
       tbody.innerHTML = '';
       datalist.innerHTML = '';
 
-      const sorted = [...roster].sort((a, b) => Number(b.grade) - Number(a.grade));
-
-      sorted.forEach(m => {
+      roster.forEach((m, index) => {
         // 記録者入力候補にも追加
         const opt = document.createElement('option');
         opt.value = m.name;
         datalist.appendChild(opt);
 
+        const isFirst = index === 0;
+        const isLast = index === roster.length - 1;
+
         const tr = document.createElement('tr');
         tr.innerHTML = `
+          <td>
+            <div class="order-btns">
+              <button type="button" class="btn-order" aria-label="上へ移動" ${isFirst ? 'disabled' : ''} onclick="moveMemberOrder(${index}, -1)">↑</button>
+              <button type="button" class="btn-order" aria-label="下へ移動" ${isLast ? 'disabled' : ''} onclick="moveMemberOrder(${index}, 1)">↓</button>
+            </div>
+          </td>
           <td>
             <select style="min-height:36px; padding:4px 8px; width:auto;" onchange="updateMemberGender('${m.id}', this.value)">
               <option value="男子" ${(m.gender || '男子') === '男子' ? 'selected' : ''}>男子</option>
@@ -2099,6 +2153,25 @@
         `;
         tbody.appendChild(tr);
       });
+    }
+
+    function moveMemberOrder(index, direction) {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= roster.length) return;
+      const temp = roster[index];
+      roster[index] = roster[targetIndex];
+      roster[targetIndex] = temp;
+      saveRosterToStorage();
+      renderRoster();
+      renderAttendanceGrid();
+    }
+
+    function sortRosterByGrade() {
+      roster.sort((a, b) => Number(b.grade) - Number(a.grade));
+      saveRosterToStorage();
+      renderRoster();
+      renderAttendanceGrid();
+      showToast('学年順（3年→1年）に整列しました');
     }
 
     function addMember() {
