@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ソフトテニス部 活動日誌</title>
-  <!-- ホーム画面追加時の専用アイコン（緑背景＋白ボール＋日誌イメージ） -->
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%231b6b45'/%3E%3Ccircle cx='90' cy='78' r='44' fill='%23ffffff' stroke='%23e2e8f0' stroke-width='4'/%3E%3Ctext x='90' y='152' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='30' fill='%23ffffff'%3E活動日誌%3C/text%3E%3C/svg%3E">
+  <!-- ホーム画面追加時の専用アイコン（iPad Safari対応のためJSでPNG画像を自動生成してセット） -->
+  <link id="appleTouchIcon" rel="apple-touch-icon" sizes="180x180" href="">
   <style>
     /* ==========================================================================
        ベースデザイン・カラー変数（屋外のiPadでも見やすい高コントラスト設計）
@@ -1572,6 +1572,7 @@
        初期化処理
        ========================================================================== */
     window.addEventListener('DOMContentLoaded', () => {
+      generateAppleTouchIconPNG();
       loadFromStorage();
       setToday(false);
       renderRoster();
@@ -1594,6 +1595,53 @@
 
     window.addEventListener('online', updateNetworkStatus);
     window.addEventListener('offline', updateNetworkStatus);
+
+    // iPadのSafariが「ホーム画面に追加」する際、SVGだと無視されて「ソ」になるため
+    // Canvasを使って180x180のPNG画像をその場で生成し apple-touch-icon にセットする
+    function generateAppleTouchIconPNG() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 180;
+        canvas.height = 180;
+        const ctx = canvas.getContext('2d');
+
+        // 背景（テニスコートの深い緑）
+        ctx.fillStyle = '#1b6b45';
+        ctx.fillRect(0, 0, 180, 180);
+
+        // 上部の少し明るいグラデーション帯
+        const grad = ctx.createLinearGradient(0, 0, 180, 180);
+        grad.addColorStop(0, '#228255');
+        grad.addColorStop(1, '#124d31');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 180, 180);
+
+        // 白いソフトテニスボール
+        ctx.beginPath();
+        ctx.arc(90, 74, 42, 0, Math.PI * 2);
+        const ballGrad = ctx.createRadialGradient(76, 60, 6, 90, 74, 42);
+        ballGrad.addColorStop(0, '#ffffff');
+        ballGrad.addColorStop(0.75, '#f1f5f9');
+        ballGrad.addColorStop(1, '#cbd5e1');
+        ctx.fillStyle = ballGrad;
+        ctx.fill();
+
+        // 「活動日誌」の文字
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('活動日誌', 90, 145);
+
+        const pngDataUrl = canvas.toDataURL('image/png');
+        const link = document.getElementById('appleTouchIcon');
+        if (link) {
+          link.href = pngDataUrl;
+        }
+      } catch (e) {
+        console.warn('Icon generation skipped:', e);
+      }
+    }
 
     function loadFromStorage() {
       try {
