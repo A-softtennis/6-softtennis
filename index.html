@@ -90,6 +90,13 @@
       gap: 10px;
     }
 
+    .header-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .app-title {
       display: flex;
       align-items: center;
@@ -152,55 +159,64 @@
       transition: opacity 0.2s;
     }
 
-    /* ... existing code ... -->
-    function showSaveIndicator() {
-      const el = document.getElementById('saveStatus');
-      if (!el) return;
-      // Documentsアプリでの画面ガタつきを防ぐため文字は書き換えず透明度のみ変化
-      el.style.opacity = '0.6';
-      clearTimeout(el._saveTimer);
-      el._saveTimer = setTimeout(() => {
-        el.style.opacity = '1';
-      }, 200);
+    /* ==========================================================================
+       メインコンテナ・基本情報バー（活動日・天気・場所・活動内容）
+       ========================================================================== */
+    .container {
+      max-width: 1100px;
+      margin: 16px auto;
+      padding: 0 14px;
     }
 
-    /* ... existing code ... -->
-    function toggleAttendance(memberId) {
-      // Documentsアプリ特有のタップ後スクロール補正を防止するため現在位置を記録
-      const prevScrollY = window.scrollY;
+    .meta-bar {
+      background: var(--bg-card);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      border: 1px solid var(--border-color);
+      margin-bottom: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
 
-      const dateStr = getCurrentDateStr();
-      const day = ensureDayObject(dateStr);
-      const current = day.attendance[memberId] || 'unmarked';
-      const nextIndex = (STATUS_CYCLE.indexOf(current) + 1) % STATUS_CYCLE.length;
-      const nextStatus = STATUS_CYCLE[nextIndex];
-      day.attendance[memberId] = nextStatus;
-      saveLogsToStorage();
-
-      // 画面の再描画による上下ズレを防ぐため、タップされたカードと集計数字のみを直接更新
-      const card = document.querySelector(`.student-card[data-member-id="${memberId}"]`);
-      if (card) {
-        card.dataset.status = nextStatus;
-        const label = card.querySelector('.student-status-label');
-        if (label) label.textContent = STATUS_LABELS[nextStatus];
-      }
-      updateAttendanceCounters();
-
-      // もしDocuments側が勝手にスクロール位置をズラしたら即座に元の位置へ戻す
-      if (window.scrollY !== prevScrollY) {
-        window.scrollTo(0, prevScrollY);
+    @media (max-width: 720px) {
+      .meta-bar {
+        grid-template-columns: 1fr;
       }
     }
 
-    function updateAttendanceCounters() {
-      padding: 0 12px;
+    .meta-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .meta-label {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+    }
+
+    .date-controls {
+      display: grid;
+      grid-template-columns: auto 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn-date {
+      min-height: 46px;
+      padding: 0 14px;
       border: 1.5px solid var(--border-color);
       background: #f8faf9;
       border-radius: 10px;
       font-weight: 700;
-      font-size: 0.9rem;
+      font-size: 0.92rem;
       color: var(--text-main);
       cursor: pointer;
+      white-space: nowrap;
       transition: all 0.15s;
     }
 
@@ -210,7 +226,7 @@
     }
 
     input[type="date"], select, input[type="text"], input[type="number"], textarea {
-      min-height: 44px;
+      min-height: 46px;
       padding: 8px 12px;
       border: 1.5px solid var(--border-color);
       border-radius: 10px;
@@ -228,13 +244,15 @@
     }
 
     .weather-pills {
-      display: flex;
-      gap: 6px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
     }
 
     .weather-btn {
       flex: 1;
-      min-height: 44px;
+      min-height: 46px;
+      padding: 0 8px;
       border: 1.5px solid var(--border-color);
       background: #f8faf9;
       border-radius: 10px;
@@ -245,6 +263,7 @@
       align-items: center;
       justify-content: center;
       gap: 4px;
+      white-space: nowrap;
       transition: all 0.15s;
     }
 
@@ -258,16 +277,16 @@
     .activity-pills {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      gap: 8px;
     }
 
     .activity-btn {
-      min-height: 44px;
-      padding: 0 6px;
+      min-height: 46px;
+      padding: 0 8px;
       border: 1.5px solid var(--border-color);
       background: #f8faf9;
       border-radius: 10px;
-      font-size: 0.85rem;
+      font-size: 0.9rem;
       font-weight: 700;
       cursor: pointer;
       display: flex;
@@ -1504,21 +1523,6 @@
     </div>
   </div>
 
-  <!-- テキストからデータ復元モーダル（ダウンロードブロック対策） -->
-  <div id="textRestoreModal" class="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal-box" style="max-width: 520px;">
-      <div class="modal-title">📥 コピーした文字からデータ復元</div>
-      <div class="modal-message">
-        「📋 データを文字でコピー」でコピーしたバックアップ文字を下の枠に貼り付けて「復元する」を押してください。
-      </div>
-      <textarea id="restoreTextInput" rows="6" placeholder="ここにコピーしたデータを貼り付け..." style="font-family:monospace; font-size:0.82rem; margin-bottom:14px;"></textarea>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-secondary" onclick="closeTextRestoreModal()">キャンセル</button>
-        <button type="button" class="btn btn-primary" onclick="executeTextRestore()">復元する</button>
-      </div>
-    </div>
-  </div>
-
   <!-- 汎用確認モーダル（削除・リセット用） -->
   <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-box">
@@ -1697,7 +1701,11 @@
     function showSaveIndicator() {
       const el = document.getElementById('saveStatus');
       if (!el) return;
-      el.textContent = '保存済み ✓';
+      el.style.opacity = '0.6';
+      clearTimeout(el._saveTimer);
+      el._saveTimer = setTimeout(() => {
+        el.style.opacity = '1';
+      }, 200);
     }
 
     /* ==========================================================================
@@ -2075,7 +2083,6 @@
         else if (st === 'absent') countAbsent++;
       });
 
-      // 表示フィルタ適用（男女フィルタ → 3年→2年→1年順）
       // 表示フィルタ適用（名簿で設定した並び順をそのまま維持）
       const filtered = roster
         .filter(m => currentGenderFilter === 'all' || (m.gender || '男子') === currentGenderFilter);
@@ -2841,7 +2848,6 @@
     }
 
     function downloadOfflineApp() {
-      // 保存するHTMLファイルは初期状態が必ず「今日の出欠」タブになるようクローンを整える
       const cloneDoc = document.documentElement.cloneNode(true);
       cloneDoc.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.tab === 'attendance');
