@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ソフトテニス部 活動日誌</title>
+  <!-- ホーム画面追加時の専用アイコン（緑背景＋白ボール＋日誌イメージ） -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%231b6b45'/%3E%3Ccircle cx='90' cy='78' r='44' fill='%23ffffff' stroke='%23e2e8f0' stroke-width='4'/%3E%3Ctext x='90' y='152' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='30' fill='%23ffffff'%3E活動日誌%3C/text%3E%3C/svg%3E">
   <style>
     /* ==========================================================================
        ベースデザイン・カラー変数（屋外のiPadでも見やすい高コントラスト設計）
@@ -1517,6 +1519,18 @@
     </div>
   </div>
 
+  <!-- 汎用確認モーダル（削除・リセット用） -->
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-title" id="modalTitle">確認</div>
+      <div class="modal-message" id="modalMessage">よろしいですか？</div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">キャンセル</button>
+        <button type="button" class="btn btn-danger" id="modalConfirmBtn">実行する</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     /* ==========================================================================
        データ管理（LocalStorage）と初期サンプルデータ
@@ -2824,10 +2838,13 @@
       modalCallback = null;
     }
 
-    document.getElementById('modalConfirmBtn').addEventListener('click', () => {
-      if (modalCallback) modalCallback();
-      closeModal();
-    });
+    const modalConfirmBtn = document.getElementById('modalConfirmBtn');
+    if (modalConfirmBtn) {
+      modalConfirmBtn.addEventListener('click', () => {
+        if (modalCallback) modalCallback();
+        closeModal();
+      });
+    }
 
     function escapeHTML(str) {
       return String(str)
