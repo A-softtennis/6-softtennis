@@ -145,50 +145,52 @@
       border-radius: 8px;
       color: #e2f5ea;
       font-weight: 600;
-      transition: opacity 0.3s;
+      min-width: 88px;
+      text-align: center;
+      transition: opacity 0.2s;
     }
 
-    /* ==========================================================================
-       メインコンテナ・日付/天気バー
-       ========================================================================== */
-    .container {
-      max-width: 1100px;
-      margin: 16px auto;
-      padding: 0 14px;
+    /* ... existing code ... -->
+    function showSaveIndicator() {
+      const el = document.getElementById('saveStatus');
+      if (!el) return;
+      // Documentsアプリでの画面ガタつきを防ぐため文字は書き換えず透明度のみ変化
+      el.style.opacity = '0.6';
+      clearTimeout(el._saveTimer);
+      el._saveTimer = setTimeout(() => {
+        el.style.opacity = '1';
+      }, 200);
     }
 
-    .meta-bar {
-      background-color: var(--bg-card);
-      border-radius: var(--radius-lg);
-      padding: 14px 16px;
-      box-shadow: var(--shadow-sm);
-      border: 1px solid var(--border-color);
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 14px;
-      margin-bottom: 16px;
+    /* ... existing code ... -->
+    function toggleAttendance(memberId) {
+      // Documentsアプリ特有のタップ後スクロール補正を防止するため現在位置を記録
+      const prevScrollY = window.scrollY;
+
+      const dateStr = getCurrentDateStr();
+      const day = ensureDayObject(dateStr);
+      const current = day.attendance[memberId] || 'unmarked';
+      const nextIndex = (STATUS_CYCLE.indexOf(current) + 1) % STATUS_CYCLE.length;
+      const nextStatus = STATUS_CYCLE[nextIndex];
+      day.attendance[memberId] = nextStatus;
+      saveLogsToStorage();
+
+      // 画面の再描画による上下ズレを防ぐため、タップされたカードと集計数字のみを直接更新
+      const card = document.querySelector(`.student-card[data-member-id="${memberId}"]`);
+      if (card) {
+        card.dataset.status = nextStatus;
+        const label = card.querySelector('.student-status-label');
+        if (label) label.textContent = STATUS_LABELS[nextStatus];
+      }
+      updateAttendanceCounters();
+
+      // もしDocuments側が勝手にスクロール位置をズラしたら即座に元の位置へ戻す
+      if (window.scrollY !== prevScrollY) {
+        window.scrollTo(0, prevScrollY);
+      }
     }
 
-    .meta-group {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .meta-label {
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--text-muted);
-    }
-
-    .date-controls {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .btn-date {
-      min-height: 44px;
+    function updateAttendanceCounters() {
       padding: 0 12px;
       border: 1.5px solid var(--border-color);
       background: #f8faf9;
@@ -1464,6 +1466,8 @@
             <button type="button" class="btn btn-primary btn-sm" onclick="downloadOfflineApp()">📱 オフライン用アプリ本体を保存</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="downloadCSV()">CSVダウンロード</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="exportBackupJSON()">データバックアップ</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copyBackupText()">📋 データを文字でコピー</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openRestoreTextModal()">📥 文字から復元</button>
             <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
               データ復元
               <input type="file" accept=".json" style="display:none;" onchange="importBackupJSON(event)">
@@ -1483,14 +1487,32 @@
   <!-- トースト通知 -->
   <div id="toast" class="toast"></div>
 
-  <!-- 確認ダイアログ（alert/confirmを使わない安全設計） -->
-  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <!-- 文字からデータ復元モーダル -->
+  <div id="restoreTextModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-box">
-      <div class="modal-title" id="modalTitle">確認</div>
-      <div class="modal-message" id="modalMessage">よろしいですか？</div>
+      <div class="modal-title">📥 文字からデータを復元</div>
+      <div class="modal-message">
+        コピーしたバックアップ用テキストを下に貼り付けて「復元する」を押してください。
+      </div>
+      <textarea id="restoreTextInput" rows="6" placeholder='{"roster": [...], "logs": {...}}' style="font-family:monospace; font-size:0.82rem; margin-bottom:12px;"></textarea>
       <div class="modal-actions">
-        <button type="button" class="btn btn-secondary" onclick="closeModal()">キャンセル</button>
-        <button type="button" class="btn btn-danger" id="modalConfirmBtn">実行する</button>
+        <button type="button" class="btn btn-secondary" onclick="closeRestoreTextModal()">キャンセル</button>
+        <button type="button" class="btn btn-primary" onclick="executeRestoreFromText()">復元する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- テキストからデータ復元モーダル（ダウンロードブロック対策） -->
+  <div id="textRestoreModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box" style="max-width: 520px;">
+      <div class="modal-title">📥 コピーした文字からデータ復元</div>
+      <div class="modal-message">
+        「📋 データを文字でコピー」でコピーしたバックアップ文字を下の枠に貼り付けて「復元する」を押してください。
+      </div>
+      <textarea id="restoreTextInput" rows="6" placeholder="ここにコピーしたデータを貼り付け..." style="font-family:monospace; font-size:0.82rem; margin-bottom:14px;"></textarea>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeTextRestoreModal()">キャンセル</button>
+        <button type="button" class="btn btn-primary" onclick="executeTextRestore()">復元する</button>
       </div>
     </div>
   </div>
@@ -1612,10 +1634,8 @@
 
     function showSaveIndicator() {
       const el = document.getElementById('saveStatus');
-      el.textContent = '保存中...';
-      setTimeout(() => {
-        el.textContent = '保存済み ✓';
-      }, 250);
+      if (!el) return;
+      el.textContent = '保存済み ✓';
     }
 
     /* ==========================================================================
@@ -2033,6 +2053,7 @@
     }
 
     function toggleAttendance(memberId) {
+      const scrollY = window.scrollY;
       const dateStr = getCurrentDateStr();
       const day = ensureDayObject(dateStr);
       const current = day.attendance[memberId] || 'unmarked';
@@ -2049,6 +2070,13 @@
         if (label) label.textContent = STATUS_LABELS[nextStatus];
       }
       updateAttendanceCounters();
+
+      // iPadショートカット（Quick Look）等での勝手なスクロール補正を打ち消す
+      requestAnimationFrame(() => {
+        if (Math.abs(window.scrollY - scrollY) > 2) {
+          window.scrollTo({ top: scrollY, behavior: 'instant' });
+        }
+      });
     }
 
     function updateAttendanceCounters() {
@@ -2067,97 +2095,81 @@
         else if (st === 'absent') countAbsent++;
       });
 
-      document.getElementById('headerAttendanceBadge').innerHTML =
-        `出席: <span>${countPresent}</span> / ${roster.length}名`;
-      document.getElementById('statusBreakdown').textContent =
-        `出席: ${countPresent} / 遅刻・早退: ${countLate} / 見学: ${countObserve} / 欠席: ${countAbsent}`;
+      const badge = document.getElementById('headerAttendanceBadge');
+      if (badge) badge.innerHTML = `出席: <span>${countPresent}</span> / ${roster.length}名`;
+      const breakdown = document.getElementById('statusBreakdown');
+      if (breakdown) breakdown.textContent = `出席: ${countPresent} / 遅刻・早退: ${countLate} / 見学: ${countObserve} / 欠席: ${countAbsent}`;
     }
 
     function markAllPresent() {
       const dateStr = getCurrentDateStr();
       const day = ensureDayObject(dateStr);
       roster.forEach(m => {
-        if (currentGenderFilter === 'all' || (m.gender || '男子') === currentGenderFilter) {
-          day.attendance[m.id] = 'present';
-        }
+        day.attendance[m.id] = 'present';
       });
       saveLogsToStorage();
       renderAttendanceGrid();
-      showToast('表示中の部員を全員「出席」にしました');
+      showToast('全員を「出席」にしました');
     }
 
     function resetDayAttendance() {
       openModal(
         '出欠のリセット',
-        'この日の出欠入力をすべて「未入力」に戻しますか？',
+        'この日の出欠データをすべて「未入力」に戻しますか？',
         () => {
           const dateStr = getCurrentDateStr();
           const day = ensureDayObject(dateStr);
           day.attendance = {};
           saveLogsToStorage();
           renderAttendanceGrid();
-          showToast('出欠をリセットしました');
+          showToast('出欠データをリセットしました');
         }
       );
     }
 
-    /* ==========================================================================
-       TAB 3: 本日のペア決定＆試合・ペア記録（左：後衛、右：前衛）
-       ========================================================================== */
     function populatePairDropdowns() {
-      const dateStr = getCurrentDateStr();
-      const day = ensureDayObject(dateStr);
+      const backIds = ['lineup_back', 'pairA_back', 'pairB_back'];
+      const frontIds = ['lineup_front', 'pairA_front', 'pairB_front'];
 
-      // 後衛用プルダウン（後衛登録の部員を上に、それ以外も選択可能に）
-      const backMembers = [
-        ...roster.filter(m => m.pos === '後衛'),
-        ...roster.filter(m => m.pos !== '後衛')
-      ];
-      // 前衛用プルダウン（前衛登録の部員を上に、それ以外も選択可能に）
-      const frontMembers = [
-        ...roster.filter(m => m.pos === '前衛'),
-        ...roster.filter(m => m.pos !== '前衛')
-      ];
-
-      const backSelectConfigs = [
-        { id: 'lineup_back', label: '後衛を選択' },
-        { id: 'pairA_back',  label: '後衛（左）' },
-        { id: 'pairB_back',  label: '校内：後衛（左）' }
-      ];
-      backSelectConfigs.forEach(cfg => {
-        const sel = document.getElementById(cfg.id);
-        if (!sel) return;
-        sel.innerHTML = `<option value="">${cfg.label}</option>`;
-        backMembers.forEach(m => {
-          const st = day.attendance[m.id];
-          const mark = (st === 'present' || st === 'late') ? '★' : '';
-          const opt = document.createElement('option');
-          opt.value = m.name;
-          opt.textContent = `${mark}${m.name}（${m.grade}年・${m.pos}）`;
-          sel.appendChild(opt);
-        });
+      const backSorted = [...roster].sort((a, b) => {
+        const aIsBack = a.pos === '後衛' ? 0 : 1;
+        const bIsBack = b.pos === '後衛' ? 0 : 1;
+        return aIsBack - bIsBack;
+      });
+      const frontSorted = [...roster].sort((a, b) => {
+        const aIsFront = a.pos === '前衛' ? 0 : 1;
+        const bIsFront = b.pos === '前衛' ? 0 : 1;
+        return aIsFront - bIsFront;
       });
 
-      const frontSelectConfigs = [
-        { id: 'lineup_front', label: '前衛を選択' },
-        { id: 'pairA_front',  label: '前衛（右）' },
-        { id: 'pairB_front',  label: '校内：前衛（右）' }
-      ];
-      frontSelectConfigs.forEach(cfg => {
-        const sel = document.getElementById(cfg.id);
+      backIds.forEach(id => {
+        const sel = document.getElementById(id);
         if (!sel) return;
-        sel.innerHTML = `<option value="">${cfg.label}</option>`;
-        frontMembers.forEach(m => {
-          const st = day.attendance[m.id];
-          const mark = (st === 'present' || st === 'late') ? '★' : '';
+        const prev = sel.value;
+        sel.innerHTML = `<option value="">${id === 'lineup_back' ? '後衛を選択' : (id === 'pairB_back' ? '校内：後衛（左）' : '後衛（左）')}</option>`;
+        backSorted.forEach(m => {
           const opt = document.createElement('option');
           opt.value = m.name;
-          opt.textContent = `${mark}${m.name}（${m.grade}年・${m.pos}）`;
+          opt.textContent = `${m.name}（${m.grade}年・${m.pos}）`;
           sel.appendChild(opt);
         });
+        if (prev) sel.value = prev;
       });
 
-      // 決定済みペアのプリセット更新
+      frontIds.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = `<option value="">${id === 'lineup_front' ? '前衛を選択' : (id === 'pairB_front' ? '校内：前衛（右）' : '前衛（右）')}</option>`;
+        frontSorted.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m.name;
+          opt.textContent = `${m.name}（${m.grade}年・${m.pos}）`;
+          sel.appendChild(opt);
+        });
+        if (prev) sel.value = prev;
+      });
+
       updatePairPresetDropdowns();
     }
 
@@ -2166,18 +2178,16 @@
       const day = ensureDayObject(dateStr);
       const pairs = day.pairs || [];
 
-      ['pairA_preset', 'pairB_preset'].forEach((id, idx) => {
+      ['pairA_preset', 'pairB_preset'].forEach(id => {
         const sel = document.getElementById(id);
         if (!sel) return;
-        const defaultLabel = idx === 0
-          ? '★ 本日の決定ペアから選ぶ（任意）'
-          : '★ 本日の決定ペアから選ぶ（校内戦）';
+        const defaultLabel = id === 'pairA_preset' ? '★ 本日の決定ペアから選ぶ（任意）' : '★ 本日の決定ペアから選ぶ（校内戦）';
         sel.innerHTML = `<option value="">${defaultLabel}</option>`;
-        pairs.forEach((p, pIdx) => {
-          const pairLabel = [p.back, p.front].filter(Boolean).join('・');
+        pairs.forEach((p, idx) => {
+          const label = [p.back || '', p.front || ''].filter(Boolean).join('・');
           const opt = document.createElement('option');
-          opt.value = pairLabel;
-          opt.textContent = `第${pIdx + 1}ペア：${pairLabel}${p.note ? '（' + p.note + '）' : ''}`;
+          opt.value = label;
+          opt.textContent = `第${idx + 1}ペア：${label}${p.note ? '（' + p.note + '）' : ''}`;
           sel.appendChild(opt);
         });
       });
@@ -2685,6 +2695,60 @@
       a.click();
       URL.revokeObjectURL(url);
       showToast('バックアップファイルを保存しました');
+    }
+
+    function copyBackupText() {
+      const backup = { roster, logs, exportedAt: new Date().toISOString() };
+      const text = JSON.stringify(backup);
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, 999999);
+      try {
+        document.execCommand('copy');
+        showToast('バックアップ用データをコピーしました！Safari側で「文字から復元」を押してください');
+      } catch (e) {
+        showToast('コピーに失敗しました');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function openRestoreTextModal() {
+      document.getElementById('restoreTextInput').value = '';
+      document.getElementById('restoreTextModal').classList.add('open');
+    }
+
+    function closeRestoreTextModal() {
+      document.getElementById('restoreTextModal').classList.remove('open');
+    }
+
+    function executeRestoreFromText() {
+      const raw = document.getElementById('restoreTextInput').value.trim();
+      if (!raw) {
+        showToast('テキストを貼り付けてください');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed.roster && parsed.logs) {
+          roster = parsed.roster;
+          logs = parsed.logs;
+          saveRosterToStorage();
+          saveLogsToStorage();
+          renderRoster();
+          loadDayData(getCurrentDateStr());
+          renderHistoryList();
+          closeRestoreTextModal();
+          showToast('文字からデータを復元しました！');
+        } else {
+          showToast('正しいバックアップデータではありません');
+        }
+      } catch (err) {
+        showToast('データの形式が正しくありません');
+      }
     }
 
     function importBackupJSON(event) {
