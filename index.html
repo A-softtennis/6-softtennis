@@ -74,8 +74,7 @@
       color: #ffffff;
       padding: 14px 16px;
       box-shadow: var(--shadow-md);
-      position: sticky;
-      top: 0;
+      position: relative;
       z-index: 100;
     }
 
@@ -502,13 +501,14 @@
       flex-direction: column;
       justify-content: space-between;
       user-select: none;
-      transition: transform 0.1s, box-shadow 0.15s;
+      -webkit-user-select: none;
+      transition: background-color 0.1s, border-color 0.1s;
       position: relative;
       min-width: 0;
     }
 
     .student-card:active {
-      transform: scale(0.96);
+      opacity: 0.85;
     }
 
     /* 出欠ステータス別スタイル */
@@ -2009,7 +2009,6 @@
           card.dataset.status = status;
           card.dataset.memberId = member.id;
           card.setAttribute('role', 'button');
-          card.setAttribute('tabindex', '0');
           card.innerHTML = `
             <div class="student-meta">
               <span>${escapeHTML(genderLabel)}・${member.grade}年</span>
@@ -2018,12 +2017,9 @@
             <div class="student-name">${escapeHTML(member.name)}</div>
             <div class="student-status-label">${STATUS_LABELS[status]}</div>
           `;
-          card.addEventListener('click', () => toggleAttendance(member.id));
-          card.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              toggleAttendance(member.id);
-            }
+          card.addEventListener('click', (e) => {
+            e.preventDefault();
+            toggleAttendance(member.id);
           });
           grid.appendChild(card);
         });
